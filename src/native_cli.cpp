@@ -17,6 +17,9 @@ struct Deck {
     bool ground = false, real_ground = false, pattern = false;
     double eps = 0, sigma = 0, ref = 50;
     double conductivity = 0; // zero denotes PEC when omitted
+    double insulation_radius = 0, insulation_eps = 1;
+    struct Load { int pulse; double r, x; };
+    std::vector<Load> loads;
     AngularGrid theta{0,5,37}, phi{0,5,72};
     bool have_theta=false, have_phi=false;
     std::string out = ".";
@@ -51,6 +54,13 @@ bool parse_deck(const char *path, Deck &d, std::string &error) {
             char extra; double value;
             if(have_conductivity || std::sscanf(save,"%lf %c",&value,&extra)!=1 || !(value>0) || !std::isfinite(value)){error="invalid or duplicate CONDUCTIVITY at line "+std::to_string(number);goto fail;}
             d.conductivity=value;have_conductivity=true;
+        } else if (!std::strcmp(key,"INSULATION")) {
+            char extra;
+            if(d.insulation_radius>0 || std::sscanf(save,"%lf %lf %c",&d.insulation_radius,&d.insulation_eps,&extra)!=2 || !std::isfinite(d.insulation_radius) || !std::isfinite(d.insulation_eps) || !(d.insulation_radius>0) || d.insulation_eps<1){error="invalid or duplicate INSULATION at line "+std::to_string(number);goto fail;}
+        } else if (!std::strcmp(key,"LOAD")) {
+            Deck::Load l{}; char extra;
+            if(std::sscanf(save,"%d %lf %lf %c",&l.pulse,&l.r,&l.x,&extra)!=3 || l.pulse<1 || !std::isfinite(l.r) || !std::isfinite(l.x)){error="invalid LOAD at line "+std::to_string(number);goto fail;}
+            d.loads.push_back(l);
         } else if (!std::strcmp(key,"GROUND")) {
             double h; char extra; if(std::sscanf(save,"%lf %lf %lf %c",&d.eps,&d.sigma,&h,&extra)!=3||!std::isfinite(d.eps)||!std::isfinite(d.sigma)||!std::isfinite(h)){error="invalid GROUND at line "+std::to_string(number);goto fail;}
             if(d.eps==0&&d.sigma==0&&h==0){d.ground=true;}else if(d.eps>=1&&d.sigma>=0&&h==0){d.ground=true;d.real_ground=true;}else{error="GROUND supports only 0 0 0 or epsilon>=1, sigma>=0, height=0";goto fail;}
@@ -70,6 +80,7 @@ bool parse_deck(const char *path, Deck &d, std::string &error) {
     }
     std::fclose(f);
     if(!have_freq||!have_exc||d.wires.empty()){error="FREQ, WIRE and EXCITATION are required";return false;}
+    if(d.insulation_radius>0) for(const auto&w:d.wires) if(d.insulation_radius<=w.radius){error="INSULATION outer radius must exceed conductor radius";return false;}
     if(d.pattern){
         if(d.ground&&!d.have_theta)d.theta={0,5,19};
         if(d.ground&&d.theta.start+d.theta.step*(d.theta.count-1)>90.+1e-9){error="ground pattern must be in upper hemisphere";return false;}
@@ -83,18 +94,30 @@ fail:
 bool solve_frequency(const Deck&d,double freq,FILE*pattern,FILE*native,
                      double&re,double&im,double&secs,double&gainmax,double&maxTheta,double&maxPhi) {
     const auto t0=std::chrono::steady_clock::now(); Model m{};m.wires=d.wires;m.f=freq;m.wave=kC/freq;m.k=2*kPi/m.wave;m.m=4.77783352*m.wave;m.srm=.0001*m.wave;m.w2=m.k*m.k/2;
+    // PyMININEC Geo.r: equivalent electromagnetic radius; retain original metal radius in d.wires.
+    if(d.insulation_radius>0) for(auto&w:m.wires)
+        w.radius=d.insulation_radius*std::pow(w.radius/d.insulation_radius,1.0/d.insulation_eps);
     if(!build(m)){std::fprintf(stderr,"invalid or unsupported wire topology\n");return false;}
     const int n=(int)m.pulses.size();if(d.source<0||d.source>=n){std::fprintf(stderr,"EXCITATION pulse outside model\n");return false;}
     std::vector<Cx>Z(n*n),cur(n);for(int i=0;i<n;++i)for(int j=0;j<n;++j)Z[i*n+j]=matrix_entry(m,i,j,1);apply_py_matrix_symmetry(m,Z);
     if(d.ground){std::vector<Cx>im(n*n);for(int i=0;i<n;++i)for(int j=0;j<n;++j)im[i*n+j]=matrix_entry(m,i,j,-1);for(int q=0;q<n*n;++q)Z[q]=add(Z[q],im[q]);}
-    if(d.conductivity>0){
+    if(d.conductivity>0 || d.insulation_radius>0){
         // Same half-segment internal impedance contribution as the legacy CLI.
         for(const Pulse&p:m.pulses) for(int side=0;side<2;++side){
             const Segment&seg=m.segs[p.seg[side]];
-            const Cx zload=scale_c(skin_impedance(freq,seg.radius,d.conductivity),seg.len*.5);
+            const double a=d.wires[seg.wire].radius;
+            Cx zload{0,0};
+            if(d.conductivity>0) zload=scale_c(skin_impedance(freq,a,d.conductivity),seg.len*.5);
+            // PyMININEC Insulation_Load.impedance: series inductance, no dielectric loss.
+            if(d.insulation_radius>0) zload.im += (2*kPi*freq*1e6)*(kMu0/(2*kPi))*(1-1/d.insulation_eps)*std::log(d.insulation_radius/a)*seg.len*.5;
             if(!std::isfinite(zload.re)||!std::isfinite(zload.im)){std::fprintf(stderr,"non-finite conductor impedance\n");return false;}
             Z[p.index*n+p.index]=add(Z[p.index*n+p.index],mul(zload,{0,-1.0/m.m}));
         }
+    }
+    for(const auto&l:d.loads){
+        if(l.pulse>n){std::fprintf(stderr,"LOAD pulse outside model\n");return false;}
+        const int i=l.pulse-1;
+        Z[i*n+i]=add(Z[i*n+i],mul({l.r,l.x},{0,-1.0/m.m}));
     }
     cur[d.source]={0,-1.0/m.m};if(!solve(Z,cur,n)){std::fprintf(stderr,"singular impedance matrix\n");return false;}
     const Cx zin=divc({1,0},cur[d.source]);re=zin.re;im=zin.im;
