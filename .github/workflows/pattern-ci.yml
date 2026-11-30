@@ -1,0 +1,60 @@
+name: Native MININEC pattern CI
+on:
+  push:
+    branches: [feat/pattern-export, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -O2 src/native_cli.cpp -o mininec-native
+      - run: python3 tests/test_exports.py ./mininec-native
+      - run: python3 -m pip install 'git+https://github.com/schlatterbeck/pymininec.git@3b0b3b836f0c785c30a6d78bf30028b8eff88c5b'
+      - run: python3 tests/test_conductivity_reference.py ./mininec-native
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+      - shell: msys2 {0}
+        run: |
+          g++ -std=c++17 -Os -flto -ffunction-sections -fdata-sections -static -s -Wl,--gc-sections src/native_cli.cpp -o mininec-native.exe
+          objdump -p mininec-native.exe | grep 'DLL Name'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/test_exports.py ./mininec-native.exe
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Copy-Item mininec-native.exe,LICENSE,LICENSE-PyMININEC,THIRD_PARTY_NOTICES.md dist
+          $hash=(Get-FileHash dist/mininec-native.exe).Hash.ToLower()
+          "$hash  mininec-native.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mininec-native-pattern-experimental
+          path: dist
+  publish:
+    needs: [linux, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/pattern-export'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mininec-native-pattern-experimental
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.2.0-experimental mininec-native.exe SHA256SUMS.txt LICENSE LICENSE-PyMININEC THIRD_PARTY_NOTICES.md --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MININEC Native C++ v0.2.0 experimental - radiation patterns" --notes "Windows x64 standalone. Configurable THETA/PHI, per-frequency radiation patterns in CSV and native text, impedance, S11 and VSWR. Linux and Windows export regression tests passed. Differential far-field validation against PyMININEC and Wine compatibility remain pending. Experimental; not yet recommended for production." --prerelease

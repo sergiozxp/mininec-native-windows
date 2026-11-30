@@ -93,3 +93,7 @@ Flags utilizados en el binario publicado. No se usó `-ffast-math`, `-Ofast`, UP
 
 Derivado exclusivamente del código de PyMININEC, revisión `3b0b3b836f0c785c30a6d78bf30028b8eff88c5b`, de Ralf Schlatterbeck. Se conserva la licencia MIT y sus avisos en [`LICENSE-PyMININEC`](LICENSE-PyMININEC) y [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). No se usó código de MMANA. Consulte los documentos de validación antes de usar resultados en comparaciones científicas.
 
+
+## Conductividad del conductor (rama de desarrollo)
+
+La tarjeta opcional `CONDUCTIVITY 58000000` especifica conductividad uniforme de todos los hilos en S/m (cobre de referencia). Al omitirla se conserva el conductor ideal PEC. Para aluminio se puede usar `CONDUCTIVITY 35000000`. Se admite una sola tarjeta, con valor positivo y finito. El solver aplica la impedancia interna por efecto pelicular existente en `multiwire.cpp` a cada frecuencia del barrido; no modifica el modelo de suelo. Los formatos de salida se conservan. La comparación diferencial con PyMININEC y la publicación del binario deben verificarse antes de usar esta extensión en producción.
