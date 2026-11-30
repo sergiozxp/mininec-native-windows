@@ -56,5 +56,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          if gh release view v0.3.0-experimental --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
-          gh release create v0.3.0-experimental mininec-native.exe LICENSE LICENSE-PyMININEC THIRD_PARTY_NOTICES.md --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MININEC Native C++ v0.3.0 experimental - insulation and loads" --notes "Windows x64 standalone. Adds CONDUCTIVITY, uniform INSULATION (PyMININEC equivalent radius and series inductance, without dielectric loss), and lumped LOAD cards. Includes the 7 MHz PVC loop TXT example in source. Experimental." --prerelease
+          if gh release view v0.4.0-experimental --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create v0.4.0-experimental mininec-native.exe LICENSE LICENSE-PyMININEC THIRD_PARTY_NOTICES.md --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MININEC Native C++ v0.4.0 experimental - insulation and loads" --notes "Windows x64 standalone. Adds CONDUCTIVITY, uniform INSULATION (PyMININEC equivalent radius and series inductance, without dielectric loss), and lumped LOAD cards. Includes the 7 MHz PVC loop TXT example in source. Experimental." --prerelease
