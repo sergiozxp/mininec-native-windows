@@ -1,5 +1,19 @@
 # Validación del port nativo
 
+## Actualización: v0.2.0-experimental (30 de noviembre de 2026)
+
+[Release](https://github.com/sergiozxp/mininec-native-windows/releases/tag/v0.2.0-experimental) y [CI Windows/Linux](https://github.com/sergiozxp/mininec-native-windows/actions/runs/46347357850) exitosas. La regresión de exportación comprueba 100 frecuencias y 70 300 filas de patrón, cuadrículas parciales, ROE y bloques PATTERN DATA.
+
+Según el informe de Codex sobre una ejecución real en el servidor Ubuntu de NEC2CG con Wine 9.0~repack-4build3, el EXE de la prerelease completó el ejemplo oficial (100 frecuencias), código de salida 0, 2,78 s de tiempo real y 2,32 s informados por el motor. Generó parameters.csv, timings.csv, pattern.csv, native_output.txt y summary.txt; stdout y stderr de la simulación vacíos. La advertencia de wine32 ausente no impidió ejecutar el EXE x64. No se alteraron los servicios ni la página pública. No se adjuntaron los resultados brutos del servidor a este informe.
+
+El EXE publicado mide 1 235 968 bytes; SHA-256: 0ae9acc6c931feb3fb29f6ac445355606aaf30c6496bf3acb48842c049b35f25. Importaciones directas verificadas en CI: KERNEL32.dll y msvcrt.dll. No necesita Python, NumPy ni SciPy.
+
+Esto confirma compatibilidad operativa en el caso ensayado, no equivalencia electromagnética general. Pendiente: comparación diferencial de los patrones exportados con PyMININEC, otros modelos y verificación de integración JSON con NEC2CG.
+
+## Evidencia histórica del 29 de noviembre de 2026
+
+Los apartados siguientes corresponden al prototipo previo a v0.2.0.
+
 Fecha de pruebas: 29 de noviembre de 2026. Referencia: PyMININEC MIT, commit `3b0b3b836f0c785c30a6d78bf30028b8eff88c5b`.
 
 ## Resultados
