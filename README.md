@@ -2,7 +2,44 @@
 
 Port experimental en C++17 derivado de PyMININEC, con el mismo núcleo electromagnético en las rutas cubiertas. Incluye un ejecutable Windows x64 y su código fuente. La publicación está destinada a evaluación y pruebas reproducibles; todavía no es un reemplazo completo de PyMININEC ni del proyecto `mininec-windows`.
 
-## Descarga y ejecución
+## Versión publicada v0.2.0-experimental (30 de noviembre de 2026)
+
+**[Descargar la versión actual desde Releases](https://github.com/sergiozxp/mininec-native-windows/releases)** · [EXE directo](https://github.com/sergiozxp/mininec-native-windows/releases/download/v0.2.0-experimental/mininec-native.exe)
+
+El nuevo ejecutable Windows x64 autónomo (1 235 968 bytes) no requiere Python, NumPy ni SciPy. Sus importaciones directas son KERNEL32.dll y msvcrt.dll. El código fuente correspondiente está fijado en [v0.2.0-experimental](https://github.com/sergiozxp/mininec-native-windows/tree/v0.2.0-experimental); los archivos históricos de main y bin/ no corresponden necesariamente a esta versión.
+
+Novedades: cuadrículas THETA/PHI configurables; patrones de radiación para todas las frecuencias en pattern.csv y bloques PATTERN DATA en native_output.txt; parameters.csv con R, X, impedancia de referencia, S11, ROE, pérdidas por desadaptación y ganancia máxima muestreada con dirección. Con suelo, THETA se limita a 0–90 grados de cenit; sin GROUND se usa espacio libre, y GROUND 0 0 0 indica suelo perfecto. El ejemplo oficial usa THETA 0 5 19 y PHI 0 10 37. Véase la [documentación de exportación de esta versión](https://github.com/sergiozxp/mininec-native-windows/blob/v0.2.0-experimental/docs/PATTERN_EXPORT.md).
+
+### Compatibilidad con Linux mediante Wine 9.0
+
+El 30 de noviembre de 2026, según el informe de ejecución de Codex en el servidor Ubuntu de NEC2CG, el EXE de la prerelease completó el ejemplo oficial bajo Wine 9.0~repack-4build3:
+
+| Indicador | Resultado |
+|---|---|
+| Frecuencias | 100 |
+| Tiempo real | 2,78 s |
+| Tiempo informado por el motor | 2,32 s |
+| Código de salida | 0 |
+| Archivos generados | parameters.csv, timings.csv, pattern.csv, native_output.txt, summary.txt |
+| stdout y stderr de la simulación | Vacíos |
+
+Wine advirtió sobre la ausencia de wine32, sin impedir la ejecución x64. No se modificaron la página pública ni los servicios del servidor. El resultado acredita compatibilidad operativa para este caso, no precisión electromagnética general ni integración JSON completa. No se dispone aquí de los archivos brutos de esa ejecución.
+
+Las [pruebas automatizadas de Windows y Linux](https://github.com/sergiozxp/mininec-native-windows/actions/runs/46347357850) también pasaron, incluyendo 70 300 puntos de patrón para el barrido de ejemplo. La comparación diferencial de patrones de la nueva CLI frente a PyMININEC sigue pendiente. La versión conserva su carácter experimental.
+
+Para reproducir la prueba en Linux (en un directorio de trabajo aislado, usando el EXE de la Release):
+
+```sh
+wine mininec-native.exe --input examples/dipolo_40m_mininec_ok.txt --output salida --timings
+```
+
+SHA-256 del EXE publicado: `0ae9acc6c931feb3fb29f6ac445355606aaf30c6496bf3acb48842c049b35f25`.
+
+## Información histórica del prototipo anterior
+
+Las secciones siguientes describen la versión inicial de main y su binario histórico, no la prerelease v0.2.0. Las restricciones de exportación y ausencia de CI indicadas allí corresponden a ese estado anterior.
+
+## Descarga y ejecución (prototipo histórico)
 
 Descarga [`bin/mininec-native.exe`](bin/mininec-native.exe) y un archivo de entrada compatible. Desde PowerShell:
 
@@ -18,7 +55,7 @@ El lector acepta `FREQ`, varios `WIRE`, `EXCITATION`, `GROUND`, `SWEEP`, y la cu
 
 - `WIRE`: `tag segmentos x1 y1 z1 x2 y2 z2 radio`, unidades métricas.
 - `EXCITATION`: índice de pulso según la convención interna de esta CLI, empezando en 1; no es una tarjeta NEC-2 estándar.
-- `GROUND`: `0 0 0` para espacio libre; o `epsilon sigma 0` para la formulación de suelo actualmente implementada.
+- `GROUND`: `0 0 0` para suelo perfecto (omitir GROUND para espacio libre); o `epsilon sigma 0` para la formulación de suelo actualmente implementada.
 - `SWEEP`: `paso_MHz número_de_puntos`, después de una única tarjeta `FREQ`.
 
 Las instrucciones desconocidas, duplicadas o fuera del subconjunto se rechazan. No se admiten todos los dialectos ni tarjetas NEC-2/PyMININEC. `--reference-impedance` se reconoce en la CLI, pero en esta versión no se usa para producir S11/ROE; no se deben interpretar esos valores como resultados disponibles.
