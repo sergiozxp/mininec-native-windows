@@ -41,4 +41,24 @@ with tempfile.TemporaryDirectory() as tmp:
     run(base+"THETA 0 5 19\nTHETA 0 5 19\n",p/"duplicate",False)
     run(base,p/"no_pattern")
     assert not (p/"no_pattern"/"pattern.csv").exists()
-print("Export and grid regression passed")
+    # Finite conductivity must affect the solution and be recomputed per frequency.
+    geom="WIRE 1 40 -5 0 0 5 0 0 .001\nEXCITATION 20\nTHETA 0 5 37\nPHI 0 10 37\n"
+    def z(row):
+        return complex(float(row["resistance_ohm"]),float(row["reactance_ohm"]))
+    run("FREQ 14.2\n"+geom,p/"pec")
+    pec=rows(p/"pec"/"parameters.csv")[0]
+    for material,sigma in [("copper",58000000),("aluminium",35000000)]:
+        card=f"CONDUCTIVITY {sigma}\n"
+        run("FREQ 14.2\n"+geom+card+"SWEEP .1 3\n",p/material)
+        sweep=rows(p/material/"parameters.csv")
+        assert len(sweep)==3
+        assert abs(z(sweep[0])-z(pec))>1e-4
+        assert float(sweep[0]["max_gain_dBi"])<float(pec["max_gain_dBi"])
+        for i,row in enumerate(sweep):
+            run(f"FREQ {row['frequency_MHz']}\n"+geom+card,p/f"{material}_{i}")
+            single=rows(p/f"{material}_{i}"/"parameters.csv")[0]
+            assert abs(z(row)-z(single))<1e-9
+            assert abs(float(row["max_gain_dBi"])-float(single["max_gain_dBi"]))<1e-9
+    for i,card in enumerate(["CONDUCTIVITY 0","CONDUCTIVITY -1","CONDUCTIVITY nan","CONDUCTIVITY inf","CONDUCTIVITY 58e6 extra","CONDUCTIVITY 58e6\nCONDUCTIVITY 35e6"]):
+        run(base+card+"\n",p/f"bad_sigma_{i}",False)
+print("Export, grid and conductivity regression passed")
