@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: g++ -std=c++17 -O2 src/native_cli.cpp -o mininec-native
       - run: python3 tests/test_exports.py ./mininec-native
+      - run: python3 -m pip install 'git+https://github.com/schlatterbeck/pymininec.git@3b0b3b836f0c785c30a6d78bf30028b8eff88c5b'
+      - run: python3 tests/test_conductivity_reference.py ./mininec-native
   windows:
     runs-on: windows-latest
     steps:
