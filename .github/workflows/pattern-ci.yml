@@ -39,3 +39,20 @@ jobs:
         with:
           name: mininec-native-pattern-experimental
           path: dist
+  publish:
+    needs: [linux, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/pattern-export'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mininec-native-pattern-experimental
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.2.0-experimental mininec-native.exe SHA256SUMS.txt LICENSE LICENSE-PyMININEC THIRD_PARTY_NOTICES.md --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MININEC Native C++ v0.2.0 experimental - radiation patterns" --notes "Windows x64 standalone. Configurable THETA/PHI, per-frequency radiation patterns in CSV and native text, impedance, S11 and VSWR. Linux and Windows export regression tests passed. Differential far-field validation against PyMININEC and Wine compatibility remain pending. Experimental; not yet recommended for production." --prerelease
