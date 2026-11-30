@@ -16,6 +16,7 @@ struct Deck {
     int source = -1;
     bool ground = false, real_ground = false, pattern = false;
     double eps = 0, sigma = 0, ref = 50;
+    double conductivity = 0; // zero denotes PEC when omitted
     AngularGrid theta{0,5,37}, phi{0,5,72};
     bool have_theta=false, have_phi=false;
     std::string out = ".";
@@ -24,7 +25,7 @@ struct Deck {
 bool parse_deck(const char *path, Deck &d, std::string &error) {
     FILE *f = std::fopen(path, "r");
     if (!f) { error = "cannot read input file"; return false; }
-    int number = 0; bool have_freq = false, have_exc = false;
+    int number = 0; bool have_freq = false, have_exc = false, have_conductivity = false;
     char text[2048];
     while (std::fgets(text, sizeof text, f)) {
         ++number; if (char *p = std::strchr(text, '#')) *p = 0;
@@ -46,6 +47,10 @@ bool parse_deck(const char *path, Deck &d, std::string &error) {
             if(norm(vsub(w.p1,w.p2))==0){error="zero-length WIRE at line "+std::to_string(number);goto fail;}d.wires.push_back(w);
         } else if (!std::strcmp(key,"EXCITATION")) {
             char extra; if(have_exc||std::sscanf(save,"%d %c",&d.source,&extra)!=1||d.source<1){error="invalid or duplicate EXCITATION at line "+std::to_string(number);goto fail;}--d.source;have_exc=true;
+        } else if (!std::strcmp(key,"CONDUCTIVITY")) {
+            char extra; double value;
+            if(have_conductivity || std::sscanf(save,"%lf %c",&value,&extra)!=1 || !(value>0) || !std::isfinite(value)){error="invalid or duplicate CONDUCTIVITY at line "+std::to_string(number);goto fail;}
+            d.conductivity=value;have_conductivity=true;
         } else if (!std::strcmp(key,"GROUND")) {
             double h; char extra; if(std::sscanf(save,"%lf %lf %lf %c",&d.eps,&d.sigma,&h,&extra)!=3||!std::isfinite(d.eps)||!std::isfinite(d.sigma)||!std::isfinite(h)){error="invalid GROUND at line "+std::to_string(number);goto fail;}
             if(d.eps==0&&d.sigma==0&&h==0){d.ground=true;}else if(d.eps>=1&&d.sigma>=0&&h==0){d.ground=true;d.real_ground=true;}else{error="GROUND supports only 0 0 0 or epsilon>=1, sigma>=0, height=0";goto fail;}
@@ -82,6 +87,15 @@ bool solve_frequency(const Deck&d,double freq,FILE*pattern,FILE*native,
     const int n=(int)m.pulses.size();if(d.source<0||d.source>=n){std::fprintf(stderr,"EXCITATION pulse outside model\n");return false;}
     std::vector<Cx>Z(n*n),cur(n);for(int i=0;i<n;++i)for(int j=0;j<n;++j)Z[i*n+j]=matrix_entry(m,i,j,1);apply_py_matrix_symmetry(m,Z);
     if(d.ground){std::vector<Cx>im(n*n);for(int i=0;i<n;++i)for(int j=0;j<n;++j)im[i*n+j]=matrix_entry(m,i,j,-1);for(int q=0;q<n*n;++q)Z[q]=add(Z[q],im[q]);}
+    if(d.conductivity>0){
+        // Same half-segment internal impedance contribution as the legacy CLI.
+        for(const Pulse&p:m.pulses) for(int side=0;side<2;++side){
+            const Segment&seg=m.segs[p.seg[side]];
+            const Cx zload=scale_c(skin_impedance(freq,seg.radius,d.conductivity),seg.len*.5);
+            if(!std::isfinite(zload.re)||!std::isfinite(zload.im)){std::fprintf(stderr,"non-finite conductor impedance\n");return false;}
+            Z[p.index*n+p.index]=add(Z[p.index*n+p.index],mul(zload,{0,-1.0/m.m}));
+        }
+    }
     cur[d.source]={0,-1.0/m.m};if(!solve(Z,cur,n)){std::fprintf(stderr,"singular impedance matrix\n");return false;}
     const Cx zin=divc({1,0},cur[d.source]);re=zin.re;im=zin.im;
     if(!std::isfinite(re)||!std::isfinite(im))return false;
