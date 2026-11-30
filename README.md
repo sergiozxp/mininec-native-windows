@@ -97,3 +97,11 @@ Derivado exclusivamente del código de PyMININEC, revisión `3b0b3b836f0c785c30a
 ## Conductividad del conductor (rama de desarrollo)
 
 La tarjeta opcional `CONDUCTIVITY 58000000` especifica conductividad uniforme de todos los hilos en S/m (cobre de referencia). Al omitirla se conserva el conductor ideal PEC. Para aluminio se puede usar `CONDUCTIVITY 35000000`. Se admite una sola tarjeta, con valor positivo y finito. El solver aplica la impedancia interna por efecto pelicular existente en `multiwire.cpp` a cada frecuencia del barrido; no modifica el modelo de suelo. Los formatos de salida se conservan. La comparación diferencial con PyMININEC y la publicación del binario deben verificarse antes de usar esta extensión en producción.
+
+## Aislamiento y cargas (rama de desarrollo)
+
+- `INSULATION 0.003 3.0`: radio exterior en metros y permitividad relativa, aplicado a todos los hilos. Reproduce el modelo de radio equivalente e inductancia serie de PyMININEC; no incluye tangente de pérdidas dieléctricas.
+- `CONDUCTIVITY 58000000`: conductividad del metal en S/m, calculada con su radio físico original.
+- `LOAD 16 10 25`: impedancia concentrada R+jX en ohmios en el pulso global 16 (numeración desde 1). Se pueden declarar varias cargas; los valores se mantienen constantes durante el barrido.
+
+Ejemplo: `examples/loop_7MHz_PVC.txt`. Estas opciones son cambios de código fuente, no están necesariamente presentes en el EXE publicado anteriormente.
