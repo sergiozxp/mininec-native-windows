@@ -1,0 +1,2 @@
+e4e4f9c0ed66c95336002f253d55c3679d3a9294a9211ea16179cbc99f6dc502  bin/mininec-native.exe
+699b49e88c50ce554dd4d811b6f670ae478d666acc1ec69d6b32f6d63673338b  mininec-native-windows-x64.zip
