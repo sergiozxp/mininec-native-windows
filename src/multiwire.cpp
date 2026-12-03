@@ -34,12 +34,29 @@ bool build(Model&m){
  double minseg=1e99;
  for(int wi=0;wi<(int)m.wires.size();++wi){Wire&w=m.wires[wi];if(w.nseg<1||w.nseg>kMaxSegments||!(w.radius>0))return false;V3 d=vsub(w.p2,w.p1);w.length=norm(d);if(!(w.length>0))return false;w.dl=w.length/w.nseg;minseg=std::min(minseg,w.dl);V3 u=vmul(d,1.0/w.length),s0=w.p1;for(int q=0;q<w.nseg;++q){V3 s1=vadd(w.p1,vmul(u,(q+1)*w.dl));w.seg.push_back((int)m.segs.size());Segment seg=make_segment(wi,s0,s1,w.radius);seg.len=w.dl;seg.dir=u;seg.i6=(1.0+std::log(16.0*w.radius/w.dl))/(kPi*w.radius);m.segs.push_back(seg);s0=s1;}}
  // Endpoint matching follows PyMININEC's 1e-3*minimum-segment criterion.
- const int nw=(int)m.wires.size();m.connected.assign(nw,std::vector<bool>(nw,false));std::vector<int> mate(2*nw,-1);
- for(int a=0;a<2*nw;++a){const Wire&wa=m.wires[a/2];V3 pa=(a%2)?wa.p2:wa.p1;for(int b=0;b<a;++b){if(a/2==b/2)continue;const Wire&wb=m.wires[b/2];V3 pb=(b%2)?wb.p2:wb.p1;if(norm(vsub(pa,pb))<=minseg*1e-3){if(mate[a]>=0||mate[b]>=0)return false;mate[a]=b;mate[b]=a;m.connected[a/2][b/2]=m.connected[b/2][a/2]=true;}}}
+ // Its end dictionary keeps the first wire at a node as the connection
+ // reference; every later branch gets one overlap pulse to that reference.
+ const int nw=(int)m.wires.size();m.connected.assign(nw,std::vector<bool>(nw,false));
+ std::vector<int> node(2*nw);for(int e=0;e<2*nw;++e)node[e]=e;
+ for(int a=0;a<2*nw;++a){
+  const Wire&wa=m.wires[a/2];const V3 pa=(a%2)?wa.p2:wa.p1;
+  for(int b=0;b<a;++b){
+   if(a/2==b/2)continue;
+   const Wire&wb=m.wires[b/2];const V3 pb=(b%2)?wb.p2:wb.p1;
+   if(norm(vsub(pa,pb))>minseg*1e-3)continue;
+   const int root=node[b];
+   // A conductor contributes at most one end to a junction. This retains
+   // the former rejection of a wire folded back onto the same connection.
+   for(int c=0;c<a;++c)if(node[c]==root&&c/2==a/2)return false;
+   node[a]=root;break;
+  }
+ }
+ for(int a=0;a<2*nw;++a)for(int b=0;b<a;++b)
+  if(a/2!=b/2&&node[a]==node[b])m.connected[a/2][b/2]=m.connected[b/2][a/2]=true;
  // PyMININEC orders each wire's start connection, internal pulses, then
  // end connection. Connections are emitted once by the later wire.
  for(int wi=0;wi<nw;++wi){Wire&w=m.wires[wi];
-  auto emit_connection=[&](int ep){const int e=2*wi+ep;if(mate[e]<0||mate[e]/2>wi)return;const int ow=mate[e]/2,oe=mate[e]%2,s=(oe==ep)?-1:1;Wire&o=m.wires[ow];int si,so;V3 point=ep?w.p2:w.p1;
+  auto emit_connection=[&](int ep){const int e=2*wi+ep,root=node[e];if(root==e)return;const int ow=root/2,oe=root%2,s=(oe==ep)?-1:1;Wire&o=m.wires[ow];int si,so;V3 point=ep?w.p2:w.p1;
    if(ep==0){so=o.seg[s<0?0:o.nseg-1];si=w.seg[0];V3 end0=vsub(point,vmul(m.segs[so].dir,m.segs[so].len*s));V3 end1=m.segs[si].p2;int p=add_pulse(m,point,end0,end1,so,si,s,1);w.pulse.push_back(p);o.pulse.push_back(p);}
    else{si=w.seg[w.nseg-1];so=o.seg[s<0?o.nseg-1:0];V3 end0=m.segs[si].p1;V3 end1=vadd(point,vmul(m.segs[so].dir,m.segs[so].len*s));int p=add_pulse(m,point,end0,end1,si,so,1,s);w.pulse.push_back(p);o.pulse.push_back(p);}
   };
