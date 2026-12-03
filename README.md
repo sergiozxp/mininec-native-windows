@@ -2,6 +2,12 @@
 
 Port experimental en C++17 derivado de PyMININEC, con el mismo núcleo electromagnético en las rutas cubiertas. Incluye un ejecutable Windows x64 y su código fuente. La publicación está destinada a evaluación y pruebas reproducibles; todavía no es un reemplazo completo de PyMININEC ni del proyecto `mininec-windows`.
 
+## Versión v0.5.0-experimental
+
+[Descargar `mininec-native.exe` para Windows x64](https://github.com/sergiozxp/mininec-native-windows/releases/download/v0.5.0-experimental/mininec-native.exe) · [Todas las Releases](https://github.com/sergiozxp/mininec-native-windows/releases).
+
+Esta versión admite la unión de tres o más conductores cuyos extremos coinciden en un mismo punto. El modelo crea una conexión de pulso entre cada rama añadida y el primer conductor del punto, siguiendo el orden de conectividad de PyMININEC; las corrientes de las ramas se conservan en la continuidad del nodo. La sintaxis TXT, la numeración de pulsos para los modelos previos y los formatos de salida no cambian. Sigue siendo una versión experimental.
+
 ## Versión publicada v0.2.0-experimental (30 de noviembre de 2026)
 
 **[Descargar la versión actual desde Releases](https://github.com/sergiozxp/mininec-native-windows/releases)** · [EXE directo](https://github.com/sergiozxp/mininec-native-windows/releases/download/v0.2.0-experimental/mininec-native.exe)
